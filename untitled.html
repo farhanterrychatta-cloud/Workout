@@ -1,0 +1,167 @@
+<!DOCTYPE html><html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Workout Loop Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body{font-family:Arial,Helvetica,sans-serif;background:#111;color:#eee;margin:0;padding:20px}
+.container{max-width:700px;margin:auto}
+h1{text-align:center}
+.exercise{border:1px solid #333;border-radius:10px;padding:12px;margin:10px 0}
+button{background:#4CAF50;border:none;padding:8px 12px;color:white;border-radius:6px;cursor:pointer;margin-top:6px}
+button:disabled{background:#555}
+input{width:60px;margin:4px}
+.progress{text-align:center;margin:15px 0;font-size:18px}
+.sets{margin-top:8px}
+canvas{background:#fff;border-radius:10px;margin-top:30px}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>Workout Loop</h1>
+<div id="exerciseList"></div>
+<div class="progress" id="progress"></div>
+<h2>Progress</h2>
+<canvas id="progressChart"></canvas>
+</div><script>
+const exercises=[
+"Bench Press",
+"One Arm Row",
+"Goblet Squat",
+"Shoulder Press",
+"Romanian Deadlift",
+"Incline Press",
+"Lateral Raise",
+"Bulgarian Split Squat",
+"Bicep Curl",
+"Triceps Extension",
+"Rear Delt Fly",
+"Core"
+];
+
+let current=parseInt(localStorage.getItem("currentExercise"))||0;
+let cycle=parseInt(localStorage.getItem("cycleCount"))||0;
+let data=JSON.parse(localStorage.getItem("workoutData"))||{};
+
+function save(){
+localStorage.setItem("currentExercise",current);
+localStorage.setItem("cycleCount",cycle);
+localStorage.setItem("workoutData",JSON.stringify(data));
+}
+
+function render(){
+const list=document.getElementById("exerciseList");
+list.innerHTML="";
+
+exercises.forEach((ex,i)=>{
+const div=document.createElement("div");
+div.className="exercise";
+
+const title=document.createElement("div");
+title.innerHTML="<b>"+(i+1)+". "+ex+"</b>";
+
+const weightInput=document.createElement("input");
+weightInput.placeholder="kg";
+weightInput.type="number";
+
+const setsDiv=document.createElement("div");
+setsDiv.className="sets";
+
+const setInputs=[];
+
+for(let s=0;s<3;s++){
+let input=document.createElement("input");
+input.placeholder="reps";
+input.type="number";
+setInputs.push(input);
+setsDiv.appendChild(input);
+}
+
+if(data[ex]){
+weightInput.value=data[ex].weight||"";
+setInputs.forEach((input,index)=>{
+input.value=data[ex].sets[index]||"";
+});
+}
+
+const btn=document.createElement("button");
+btn.textContent=i===current?"Complete Exercise":"Locked";
+btn.disabled=i!==current;
+
+btn.onclick=()=>{
+const weight=parseFloat(weightInput.value)||0;
+const sets=setInputs.map(x=>parseInt(x.value)||0);
+
+let increase=false;
+if(sets[0]>=12 && sets[1]>=12 && sets[2]>=12) increase=true;
+
+if(!data[ex]) data[ex]={history:[]};
+
+ data[ex].weight=weight;
+ data[ex].sets=sets;
+ data[ex].history.push({weight:weight,cycle:cycle});
+
+if(increase){
+alert("Progression achieved. Increase weight next cycle.");
+}
+
+current++;
+if(current>=exercises.length){
+current=0;
+cycle++;
+}
+
+save();
+render();
+updateChart();
+}
+
+if(i<current) div.style.opacity="0.5";
+
+div.appendChild(title);
+div.appendChild(document.createTextNode("Weight:"));
+div.appendChild(weightInput);
+div.appendChild(setsDiv);
+div.appendChild(btn);
+
+list.appendChild(div);
+});
+
+const progress=document.getElementById("progress");
+progress.textContent="Exercise "+(current+1)+" of "+exercises.length+" | Cycles completed: "+cycle;
+}
+
+function updateChart(){
+const ctx=document.getElementById("progressChart").getContext("2d");
+
+let labels=[];
+let weights=[];
+
+Object.keys(data).forEach(ex=>{
+if(data[ex].history){
+data[ex].history.forEach(entry=>{
+labels.push(ex+" C"+entry.cycle);
+weights.push(entry.weight);
+});
+}
+});
+
+if(window.chart) window.chart.destroy();
+
+window.chart=new Chart(ctx,{
+ type:"line",
+ data:{
+  labels:labels,
+  datasets:[{
+   label:"Weight Progress",
+   data:weights
+  }]
+ }
+});
+}
+
+render();
+updateChart();
+</script></body>
+</html>
